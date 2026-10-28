@@ -8,12 +8,13 @@ another protocol don't show up in Join Game or Online Servers.
 
 | Version | Date | Plays with | In short |
 |---|---|---|---|
-| [1.14.1](#1141) | 2026-10-17 | 1.12.0 – 1.14.1 | Room for 64 player models; better simplified Workshop characters |
-| [1.14.0](#1140) | 2026-10-17 | 1.12.0 – 1.14.1 | Spawn with weapons option and a Weapons spawnlist; smaller maps |
-| [1.13.2](#1132) | 2026-10-17 | 1.12.0 – 1.14.1 | New Game's map grid fits; too-big Workshop maps flagged |
-| [1.13.1](#1131) | 2026-10-17 | 1.12.0 – 1.14.1 | Gamemodes on the Workshop's Addons tab; short-named Lua files found again |
-| [1.13.0](#1130) | 2026-10-17 | 1.12.0 – 1.14.1 | Workshop maps |
-| [1.12.0](#1120) | 2026-10-17 | 1.12.0 – 1.14.1 | Lua gamemodes: Prop Hunt, Zombie Survival, Deathmatch; a bigger Lua API |
+| [1.15.0](#1150) | 2026-10-27 | 1.12.0 – 1.15.0 | Lamps, lights and the flashlight light dark rooms; faster big maps; doors, NPC guns and map props fixed |
+| [1.14.1](#1141) | 2026-10-17 | 1.12.0 – 1.15.0 | Room for 64 player models; better simplified Workshop characters |
+| [1.14.0](#1140) | 2026-10-17 | 1.12.0 – 1.15.0 | Spawn with weapons option and a Weapons spawnlist; smaller maps |
+| [1.13.2](#1132) | 2026-10-17 | 1.12.0 – 1.15.0 | New Game's map grid fits; too-big Workshop maps flagged |
+| [1.13.1](#1131) | 2026-10-17 | 1.12.0 – 1.15.0 | Gamemodes on the Workshop's Addons tab; short-named Lua files found again |
+| [1.13.0](#1130) | 2026-10-17 | 1.12.0 – 1.15.0 | Workshop maps |
+| [1.12.0](#1120) | 2026-10-17 | 1.12.0 – 1.15.0 | Lua gamemodes: Prop Hunt, Zombie Survival, Deathmatch; a bigger Lua API |
 | [1.11.0](#1110) | 2026-10-16 | 1.11.0 | Quick chat: messages and gestures |
 | [1.10.1](#1101) | 2026-10-16 | 1.10.0 – 1.10.1 | Pause menu > Screenshot |
 | [1.10.0](#1100) | 2026-10-16 | 1.10.0 – 1.10.1 | Ammo boxes; bigger servers with passwords, rotation, autosave; the rename's done |
@@ -38,6 +39,33 @@ another protocol don't show up in Join Game or Online Servers.
 | [1.1.0](#110) | before 2026-10-11 | not recorded | Camera tool |
 | [1.0.1](#101) | before 2026-10-11 | not recorded | Ragdoll crash fixes |
 | [1.0.0](#100) | before 2026-10-11 | not recorded | Version label, new options, more ragdolls |
+
+## 1.15.0
+
+- **Dynamic lights:** the Lamp and Light tools and the flashlight now light the world in a pass of their own,
+  adding their light to the surfaces they reach. Before, they scaled the map's baked light, so in a dark room
+  (where you'd want one) they did next to nothing. Lit walls fade into the fog with the rest.
+- **Faster on big maps:** map batches near the camera were clipped on the CPU triangle by triangle against
+  all five guard planes every frame. Now a batch wholly inside the guard band isn't clipped at all, and the
+  rest are only tested against the planes they cross. Terrain-heavy maps such as TF2's High Tower gain the
+  most. Static props smaller than a couple of pixels on screen aren't drawn (Options > LOD distance
+  stretches that too).
+- **NPCs hold their guns properly:** the converter lined a gun up with the hand using the grip bone's
+  reference pose, but TF2's mercenaries (and some HL2 characters) animate their weapon bone against the hand,
+  so guns sat sideways or off the hand. It now uses the armed idle pose. Rebuild `npcs.pnpc` to get it.
+- **Doors:**
+  - Half-Life's buttons and triggers "use" doors as Half-Life does, so walking back into a door's trigger
+    no longer slams it shut on you, and triggers can switch lights.
+  - HL2's locked model doors (and locked brush doors) are real doors now, which the map's Unlock opens up;
+    before, a locked model door was a static prop that never opened, even when the map unlocked it.
+- **Map props:** prop_dynamics (TF2's resupply cabinets and the like) are drawn in their default animation's
+  pose as Source draws them, not the model's reference pose, which turned some to face the wrong way.
+- **Physics props:** a map prop's rolling shape is guessed from its file name only. Everything in folders
+  such as `props_pipes/` (valves, gauges, elbows) rolled about as a cylinder, as did wheelbarrows and
+  wheelchairs; balloons rolled as balls.
+- The map, door and NPC fixes are in the converter: reconvert your maps (`tools/rebuild_all.sh`) to get
+  them. The lights and speed-ups work with the maps you have.
+- Network protocol 15, as 1.12.0 to 1.14.1.
 
 ## 1.14.1
 

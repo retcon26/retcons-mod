@@ -95,6 +95,8 @@ static int g_flash_fired;
 #define IMPACT_MIN_SPEED 140.0f
 #define PROP_DRAW_DIST_HIGH 2400.0f
 #define PROP_DRAW_DIST_LOW 1500.0f
+// A static prop is drawn out to this many times its radius: about 2 pixels across at 272 lines and 70 degrees
+#define SPROP_PIXEL_CULL 100.0f
 
 typedef enum {
     WEAPON_HANDS,
@@ -8382,6 +8384,9 @@ static void draw_props(void) {
                                         (md->maxs[1] - md->mins[1]) * (md->maxs[1] - md->mins[1]) +
                                         (md->maxs[2] - md->mins[2]) * (md->maxs[2] - md->mins[2]));
             float dist = sp->fade_dist > 0.0f ? fminf(sp->fade_dist * lod, max_dist) : max_dist;
+            // Smaller than a couple of pixels on screen: not worth a draw call (prop-heavy maps such as
+            // High Tower have hundreds of cans, rocks and bolts in view)
+            dist = fminf(dist, radius * SPROP_PIXEL_CULL * lod);
             if (!in_view(c, radius, dist + radius)) continue;
             ScePspFMatrix4 m;
             m.x = (ScePspFVector4){ax.x, ax.y, ax.z, 0.0f};

@@ -8,7 +8,7 @@ import struct
 
 from . import pspimage
 from .materials import MaterialLoader
-from .models import load_model
+from .models import load_model, pose_in_sequence
 from .viewmodels import load_arms_only, load_viewmodel
 from .phy import align_to_mesh, hull_planes, read_convex_pieces, simplify
 from .pmap import BATCH_ALPHATEST, BATCH_TRANSLUCENT, PmapWriter
@@ -99,8 +99,11 @@ def _surface_class(surfaceprop):
     return 0
 
 
-def build_pack(prop_list, gmod_root, out_path, tier_name, log=print, fs=None, max_tris=None, tex_size=None):
-    """Writes a .ppak and returns {model path: index in the pack} for the models that made it in."""
+def build_pack(prop_list, gmod_root, out_path, tier_name, log=print, fs=None, max_tris=None, tex_size=None,
+               posed=None):
+    """Writes a .ppak and returns {model path: index in the pack} for the models that made it in.
+    posed: {model path: sequence label ("" = its first)} for models drawn in an animation's pose
+    (a map's prop_dynamics) rather than their reference pose."""
     tier = dict(TIERS[tier_name])
     if max_tris:
         tier["max_tris"] = max_tris
@@ -156,6 +159,8 @@ def build_pack(prop_list, gmod_root, out_path, tier_name, log=print, fs=None, ma
                                    arms_tris=int(tier["max_tris"] * 0.4))
             else:
                 m = load_model(fs, mdl_path, tier["max_tris"], skin)
+                if m is not None and posed and mdl_path in posed:
+                    pose_in_sequence(fs, mdl_path, m, posed[mdl_path])
             if m is not None and vm and vm.get("hue"):
                 for mesh in [x for x in m.meshes if not getattr(x, "is_arms", False)]:
                     mesh.material = f"hue{vm['hue']}:{mesh.material}"

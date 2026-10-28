@@ -51,7 +51,10 @@ EV_STARTOPEN = 4   # a door began opening (a double door's other half follows)
 EV_STARTCLOSE = 5
 IN_OPEN, IN_CLOSE = 1, 2
 INPUTS = {"open": 1, "close": 2, "toggle": 3, "start": 4, "stop": 5, "press": 6, "use": 6, "reverse": 7,
-          "turnon": 4, "turnoff": 5, "lock": 0, "unlock": 0}
+          "turnon": 4, "turnoff": 5, "lock": 8, "unlock": 9}
+# In PmapEnt flags (psp/src/pmap_format.h): starts locked; Use and touch don't open it until an Unlock
+ENT_LOCKED = 0x40000000
+SF_DOOR_LOCKED = 2048
 # TF2's spawn doors open on a trigger's OnStartTouchAll and close on its OnEndTouchAll
 EVENTS = {"onpressed": EV_ACTIVATE, "onuse": EV_ACTIVATE, "onstarttouch": EV_ACTIVATE, "onstarttouchall": EV_ACTIVATE,
           "ontrigger": EV_ACTIVATE, "onendtouch": EV_UNTOUCH, "onendtouchall": EV_UNTOUCH,

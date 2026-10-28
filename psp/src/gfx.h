@@ -27,9 +27,13 @@ void gu_flashlight(int on, const float eye[3], const float fwd[3]);
 // Lamps and lights (k 0 or 1, on GE lights 2 and 3): a spotlight along dir, or a point light, lighting
 // what's within about range. Set every frame; lit like the flashlight between the begin/end calls below.
 void gfx_world_light(int k, int on, int spot, const float pos[3], const float dir[3], unsigned int abgr, float range);
-// Around the world's draw (baked vertex colours), and around lit models (props, NPCs).
-void gfx_flash_world_begin(void);
-void gfx_flash_world_end(void);
+// The world (baked vertex colours, no normals) gets them in a pass of its own after it's drawn: the
+// surfaces within reach of a light drawn again between these, adding the light's colour times the texture.
+int gfx_light_pass_wanted(void);
+int gfx_light_reaches(const float mins[3], const float maxs[3]);
+void gfx_light_pass_begin(void);
+void gfx_light_pass_end(void);
+// Around lit models (props, NPCs)
 void gfx_flash_lit_begin(void);
 void gfx_flash_lit_end(void);
 

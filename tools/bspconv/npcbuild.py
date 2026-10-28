@@ -118,12 +118,17 @@ def _mul(a, b):
     return out
 
 
-def weapon_grip(fs, sk, palette, weapon):
+def weapon_grip(fs, sk, palette, weapon, skin=None):
     """(palette bone, 3x4 matrix taking the weapon's model space to the NPC's bind pose), or None.
 
     Source bone-merges a weapon: its bones follow the NPC's bones of the same name. HL2's world models
     carry ValveBiped.Bip01_R_Hand (and Weapon_bone under it), so the gun is lined up by whichever of
-    those both skeletons have, the same bone on each side."""
+    those both skeletons have, the same bone on each side.
+
+    skin: the skin matrices of a pose holding the weapon (the armed idle). The grip bone isn't skinned,
+    so in the game the gun follows the hand; TF2's animations move weapon_bone against the hand, and its
+    reference pose isn't the armed one, so the bind pose put guns sideways or off the hand. The gun is
+    placed where the grip bone is in that pose instead, relative to the hand it follows."""
     from .animation import StudioFile
 
     names = {b.name: i for i, b in enumerate(sk.bones)}
@@ -145,7 +150,12 @@ def weapon_grip(fs, sk, palette, weapon):
     b = grip
     while b >= 0 and b not in palette:  # the weapon bone itself isn't skinned: follow the hand
         b = sk.bones[b].parent
-    return (palette[b], attach) if b >= 0 else None
+    if b < 0:
+        return None
+    if skin is not None and b != grip:
+        # Bind pose -> the grip bone in the armed pose -> back through the hand's skin matrix
+        attach = _mul(_invert(skin[b]), _mul(skin[grip], attach))
+    return palette[b], attach
 KINDS = ["idle", "walk", "run", "attack", "death"]
 BAKE_FPS = 15.0
 MAX_FRAMES = 48  # longer animations are baked at a lower rate to fit
@@ -411,7 +421,11 @@ def build_npcs(npc_list, gmod_root, out_path, tier_name, log=print):
 
         # The weapon in its hand
         weapon = opts.get("weapon", "")
-        grip = weapon_grip(fs, sk, palette, weapon) if weapon in WEAPONS else None
+        grip = None
+        if weapon in WEAPONS:
+            armed = sk.find("idle", acts.get("idle", ())) or sk.find("attack", acts.get("attack", ()))
+            armed_skin = sk.skin_matrices(sk.local_pose(armed[0], armed[1], 0.0)) if armed else None
+            grip = weapon_grip(fs, sk, palette, weapon, armed_skin)
         if grip:
             bone, mat = grip
             wpn_data.extend(struct.pack("<16si12f", WEAPONS[weapon][1].encode(), bone, *mat[0], *mat[1], *mat[2]))

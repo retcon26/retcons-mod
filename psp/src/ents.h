@@ -19,6 +19,7 @@ typedef struct EntState {
     int on;          // func_rotating: motor on
     int inside;      // triggers: the player was inside last frame
     int done;        // trigger_once has fired
+    int locked;      // doors: Use and touch don't open it (an Unlock input does)
     vec3 pos;        // world position of the entity's local origin
     quat rot;
     int rotated;     // rot isn't identity

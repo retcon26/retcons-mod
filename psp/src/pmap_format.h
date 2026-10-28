@@ -139,6 +139,9 @@ typedef struct {
 // PMAP_ENT_LIGHT: a named switchable light; 'distance' holds its light style (32-63)
 enum { PMAP_ENT_DOOR = 1, PMAP_ENT_DOOR_ROTATING, PMAP_ENT_BUTTON, PMAP_ENT_ROTATING, PMAP_ENT_TRIGGER, PMAP_ENT_LIGHT };
 #define PMAP_ENT_TRIGGER_ONCE 0x80000000u // in flags
+// Doors that start locked (Source's 2048): Use and touch don't open them until an Unlock input. Only set
+// by converters that also write Lock/Unlock outputs, so older maps' locked doors keep opening as before.
+#define PMAP_ENT_LOCKED 0x40000000u
 typedef struct {
     uint32_t type;
     uint32_t flags; // Source spawnflags
@@ -158,7 +161,8 @@ typedef struct {
 // "EOUT": an output fires 'input' on entity 'target' after 'delay' when 'event' happens
 // UNTOUCH: the player left a trigger; STARTOPEN/STARTCLOSE: a door began moving (double doors)
 enum { PMAP_EV_ACTIVATE = 0, PMAP_EV_OPEN, PMAP_EV_CLOSE, PMAP_EV_UNTOUCH, PMAP_EV_STARTOPEN, PMAP_EV_STARTCLOSE };
-enum { PMAP_IN_OPEN = 1, PMAP_IN_CLOSE, PMAP_IN_TOGGLE, PMAP_IN_START, PMAP_IN_STOP, PMAP_IN_PRESS, PMAP_IN_REVERSE };
+enum { PMAP_IN_OPEN = 1, PMAP_IN_CLOSE, PMAP_IN_TOGGLE, PMAP_IN_START, PMAP_IN_STOP, PMAP_IN_PRESS, PMAP_IN_REVERSE,
+       PMAP_IN_LOCK, PMAP_IN_UNLOCK };
 typedef struct {
     uint32_t event;
     int32_t target;

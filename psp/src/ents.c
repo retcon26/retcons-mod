@@ -101,6 +101,7 @@ int ents_init(Map *m) {
             s->progress = 1.0f;
             s->timer = -1.0f;
         }
+        if (e->flags & PMAP_ENT_LOCKED) s->locked = 1;
         if (e->type == PMAP_ENT_ROTATING && (e->flags & 1)) s->on = 1; // "start on"
         if (e->type == PMAP_ENT_LIGHT) s->on = !(e->flags & 1);        // "initially dark"
         update_transform(m, i);
@@ -160,6 +161,7 @@ static void activate(Map *m, int i, vec3 from) {
     switch (e->type) {
     case PMAP_ENT_DOOR:
     case PMAP_ENT_DOOR_ROTATING:
+        if (s->locked) break;
         if (s->state == ENT_OPEN && e->wait < 0.0f) {
             door_close(m, i); // toggle doors that stay open
         } else if (s->state == ENT_CLOSED || s->state == ENT_CLOSING) {
@@ -186,7 +188,7 @@ static void apply_input(Map *m, int i, int input, vec3 from) {
     if (e->type == PMAP_ENT_LIGHT) {
         if (input == PMAP_IN_START || input == PMAP_IN_OPEN) s->on = 1;
         if (input == PMAP_IN_STOP || input == PMAP_IN_CLOSE) s->on = 0;
-        if (input == PMAP_IN_TOGGLE) s->on = !s->on;
+        if (input == PMAP_IN_TOGGLE || input == PMAP_IN_PRESS) s->on = !s->on; // Half-Life's triggers "use" lights
         update_light_switches(m);
         return;
     }
@@ -206,6 +208,8 @@ static void apply_input(Map *m, int i, int input, vec3 from) {
     case PMAP_IN_STOP: s->on = 0; break;
     case PMAP_IN_PRESS: activate(m, i, from); break;
     case PMAP_IN_REVERSE: s->spin = -s->spin; break;
+    case PMAP_IN_LOCK: s->locked = 1; break;
+    case PMAP_IN_UNLOCK: s->locked = 0; break;
     default: break;
     }
 }
@@ -269,7 +273,7 @@ void ents_update(Map *m, float dt, const vec3 *pmin, const vec3 *pmax, int n) {
         }
         // Doors and buttons
         if ((e->type == PMAP_ENT_DOOR || e->type == PMAP_ENT_DOOR_ROTATING) && (e->flags & SF_DOOR_TOUCH_OPENS) &&
-            s->state == ENT_CLOSED) {
+            s->state == ENT_CLOSED && !s->locked) {
             int who = any_touch(pmin, pmax, n, v3(4, 4, 4), s->wmin, s->wmax);
             if (who >= 0) door_open(m, i, v3_scale(v3_add(pmin[who], pmax[who]), 0.5f));
         }

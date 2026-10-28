@@ -299,6 +299,45 @@ def load_model(fs, mdl_path, max_tris, skin=0, decimate=True, bodygroups=None, f
     return m
 
 
+def pose_in_sequence(fs, mdl_path, m, label=""):
+    """Moves an animated model's vertices to the first frame of a sequence (label, or its first one).
+
+    Source draws a prop_dynamic in its default animation, not in the reference pose its vertices are
+    stored in, and some models' reference pose is turned or opened (TF2's resupply locker faced the wall).
+    Returns True if anything moved."""
+    from .animation import AnimDesc, Skeleton
+
+    try:
+        sk = Skeleton(fs, mdl_path)
+        seqs = sk.base.sequences()
+    except (ValueError, struct.error, IndexError):
+        return False
+    if len(sk.bones) < 2 or not seqs:
+        return False
+    pick = next((s for s in seqs if label and s[0].lower() == label.lower()), seqs[0])
+    if not 0 <= pick[2] < sk.base.num_anims:
+        return False
+    try:
+        skin = sk.skin_matrices(sk.local_pose(0, AnimDesc(sk.base, pick[2]), 0.0))
+    except (struct.error, IndexError, KeyError):
+        return False
+    ident = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
+    if all(abs(s[r][c] - ident[r][c]) < 1e-3 for s in skin for r in range(3) for c in range(4)):
+        return False
+    for mesh in m.meshes:
+        out = []
+        for v, b in zip(mesh.verts, mesh.bones):
+            s = skin[b] if 0 <= b < len(skin) else ident
+            n = [s[r][0] * v[2] + s[r][1] * v[3] + s[r][2] * v[4] for r in range(3)]
+            p = [s[r][0] * v[5] + s[r][1] * v[6] + s[r][2] * v[7] + s[r][3] for r in range(3)]
+            out.append((v[0], v[1], *n, *p))
+        mesh.verts = out
+    pts = [v[5:8] for mesh in m.meshes for v in mesh.verts]
+    m.mins = tuple(min(p[k] for p in pts) for k in range(3))
+    m.maxs = tuple(max(p[k] for p in pts) for k in range(3))
+    return True
+
+
 def _cluster(mesh, cell, uv_cells):
     """Vertex clustering: vertices in the same grid cell (and roughly the same UV) merge into one."""
     keymap = {}

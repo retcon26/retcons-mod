@@ -44,8 +44,14 @@ def matrix_to_quat(x, y, z):
 
 
 def guess_shape(path):
-    """Round things roll better as primitives; everything else uses its .phy hull (-1 = automatic)."""
-    p = path.lower()
+    """Round things roll better as primitives; everything else uses its .phy hull (-1 = automatic).
+
+    Only the file's name counts: folders like props_pipes/ hold valves, gauges and elbows, which rolled
+    about as cylinders. Nor do wheelbarrows, wheelchairs, balloons and pipe fittings."""
+    p = path.lower().rsplit("/", 1)[-1]
+    if any(k in p for k in ("wheelbarrow", "wheelchair", "balloon", "ballot", "elbow", "valve", "gauge",
+                            "fitting", "_tee", "pipe_t", "bracket")):
+        return -1
     if any(k in p for k in ("barrel", "drum", "can0", "popcan", "bottle", "bucket", "cone", "keg", "canister",
                             "pipe", "tire", "wheel")):
         return 2
@@ -83,10 +89,18 @@ def collect(bsp, fs, out_pack_path, tier, log=print, tex_size=None):
         want(e.get("model", "").lower(), guess_shape(e.get("model", "")))
     if not wanted:
         return None
+    # prop_dynamics are drawn in their default animation's pose, as Source does (doors swing as entities,
+    # so they keep the reference pose). A model the map also places as a static prop keeps its reference pose.
+    static_paths = {names[sp["model"]] for sp in sprops if 0 <= sp["model"] < len(names)}
+    posed = {}
+    for e in phys_ents:
+        path = e.get("model", "").lower()
+        if e.get("classname") in ("prop_dynamic", "prop_dynamic_override") and path not in static_paths:
+            posed.setdefault(path, e.get("DefaultAnim", "").strip())
 
     budget = {"high": 450, "low": 180}[tier]
     found = build_pack(wanted, None, out_pack_path, tier, log=lambda *_: None, fs=fs, max_tris=budget,
-                       tex_size=tex_size or {"high": 64, "low": 32}[tier])
+                       tex_size=tex_size or {"high": 64, "low": 32}[tier], posed=posed)
     index = {path: v[0] for path, v in found.items()}
     mp = MapProps()
     mp.lib_count = len(index)

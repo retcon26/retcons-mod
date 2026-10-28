@@ -420,8 +420,8 @@ def convert_map(bsp_path, gmod_root, out_path, tier_name, log=print, content_dir
     prop_boxes = []
     prop_hulls = []
     # Props that move with an entity: HL2's model doors (prop_door_rotating, each becoming a swinging
-    # door entity of its own; locked ones stay shut) and props parented to a brush door, like TF2's
-    # sliding spawn doors. They collide through their entity, not the world.
+    # door entity of its own; locked ones stay shut until the map unlocks them) and props parented to a
+    # brush door, like TF2's sliding spawn doors. They collide through their entity, not the world.
     prop_doors = []  # (statics index, entity)
     attach = {}      # statics index -> entity index (moving entities come first, then prop doors)
     moving_by_name = {}
@@ -431,8 +431,7 @@ def convert_map(bsp_path, gmod_root, out_path, tier_name, log=print, content_dir
     if mprops:
         for si, e in sorted(mprops.dynamic.items()):
             li = mprops.statics[si][0]
-            if (e.get("classname") == "prop_door_rotating" and li in mprops.bounds
-                    and not int(float(e.get("spawnflags", "0") or 0)) & 2048):
+            if e.get("classname") == "prop_door_rotating" and li in mprops.bounds:
                 attach[si] = len(moving) + len(prop_doors)
                 prop_doors.append((si, e))
             elif e.get("parentname", "").lower() in moving_by_name:
@@ -542,6 +541,8 @@ def convert_map(bsp_path, gmod_root, out_path, tier_name, log=print, content_dir
             corners = [tuple(ax[k] * x + ay[k] * y + az[k] * z for k in range(3))
                        for x in (bmin[0], bmax[0]) for y in (bmin[1], bmax[1]) for z in (bmin[2], bmax[2])]
             dflags = 256 | (flags & 4096) | (1 if e.get("spawnpos", "0").strip() not in ("", "0") else 0)
+            if flags & entities.SF_DOOR_LOCKED:
+                dflags |= entities.ENT_LOCKED
             outs = entities.resolve_outputs(e, names_to_index)
             ent_records.append({
                 "type": entities.ENT_DOOR_ROTATING, "flags": dflags, "name": e.get("targetname", ""), "origin": o,
@@ -563,6 +564,8 @@ def convert_map(bsp_path, gmod_root, out_path, tier_name, log=print, content_dir
             fb, nbt = 0, 0
             if e.get("classname") == "trigger_once":
                 flags |= 0x80000000
+        if kind == "moving" and etype in (entities.ENT_DOOR, entities.ENT_DOOR_ROTATING) and flags & entities.SF_DOOR_LOCKED:
+            flags |= entities.ENT_LOCKED
         first_brush = len(ebrush_list)
         if kind == "moving":
             for b in entities_model_brushes(bsp, mi):

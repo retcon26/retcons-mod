@@ -360,6 +360,7 @@ static int box_visible(const FPlane pl[5], const float mins[3], const float maxs
 #define GUARD_SCALE 5.0f   // guard frustum is this many screen-widths wide (GE limit is ~8.5)
 #define CLIP_NEAR_DIST 6.0f
 #define CLIP_SCRATCH 6144  // max clipped vertices per frame
+#define LIGHT_PASS_MAX 512 // batches the dynamic lights' pass draws again, at most
 #define VTYPE_CLIP (GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D)
 
 // Full-precision vertex for the CPU clipper; packed vertices are expanded into these.
@@ -468,6 +469,21 @@ static int box_near(const Camera *cam, const float mins[3], const float maxs[3])
     return d2 < NEAR_ZONE * NEAR_ZONE;
 }
 
+// Which guard planes a box crosses (bit per plane). A box wholly inside the guard band needs no CPU
+// clipping, and triangles only need testing against the planes their batch's box crosses: big terrain
+// batches (TF2's High Tower) were clipped triangle by triangle against all five every frame.
+static unsigned int box_guard_crossing(const FPlane guard[5], const float mins[3], const float maxs[3]) {
+    unsigned int mask = 0;
+    for (int p = 0; p < 5; p++) {
+        const FPlane *g = &guard[p];
+        // The box corner furthest behind the plane
+        float x = g->nx >= 0.0f ? mins[0] : maxs[0], y = g->ny >= 0.0f ? mins[1] : maxs[1],
+              z = g->nz >= 0.0f ? mins[2] : maxs[2];
+        if (g->nx * x + g->ny * y + g->nz * z - g->d < 0.0f) mask |= 1u << p;
+    }
+    return mask;
+}
+
 static inline float plane_dist(const FPlane *p, const ClipVertex *v) {
     return p->nx * v->x + p->ny * v->y + p->nz * v->z - p->d;
 }
@@ -500,8 +516,8 @@ static int clip_poly(const ClipVertex *in, int n, ClipVertex *out, const FPlane 
     return m;
 }
 
-static void draw_near_batch(const Map *m, const PmapBatch *b, const FPlane guard[5], int *scratch_used,
-                            MapDrawStats *stats) {
+static void draw_near_batch(const Map *m, const PmapBatch *b, const FPlane guard[5], unsigned int planes,
+                            int *scratch_used, MapDrawStats *stats) {
     const uint16_t *idx = m->indices + b->first_index;
     const PmapVertex *vb = m->verts + b->first_vertex;
     int ntri = (int)b->num_indices / 3;
@@ -515,6 +531,7 @@ static void draw_near_batch(const Map *m, const PmapBatch *b, const FPlane guard
         unsigned int crossing = 0;
         int culled = 0;
         for (int p = 0; p < 5; p++) {
+            if (!(planes & (1u << p))) continue;
             int out = (plane_dist(&guard[p], &tv[0]) < 0.0f) + (plane_dist(&guard[p], &tv[1]) < 0.0f) +
                       (plane_dist(&guard[p], &tv[2]) < 0.0f);
             if (out == 3) {
@@ -602,7 +619,11 @@ void map_draw(const Map *m, const Camera *cam, MapDrawStats *stats) {
     sceGuFrontFace(GU_CCW);
     sceGuEnable(GU_CULL_FACE);
     sceGuAlphaFunc(GU_GREATER, 0x80, 0xFF);
-    gfx_flash_world_begin();
+
+    // The opaque batches drawn that a lamp, light or the flashlight reaches, for the light pass
+    static int lit[LIGHT_PASS_MAX];
+    static uint8_t lit_planes[LIGHT_PASS_MAX];
+    int nlit = 0, lights = gfx_light_pass_wanted();
 
     int cur_tex = -1;
     int cur_flags = 0;
@@ -651,8 +672,13 @@ void map_draw(const Map *m, const Camera *cam, MapDrawStats *stats) {
             cur_flags = b->flags;
         }
         stats->batches_drawn++;
-        if (box_near(cam, b->mins, b->maxs)) {
-            draw_near_batch(m, b, guard, &scratch_used, stats);
+        unsigned int planes = box_near(cam, b->mins, b->maxs) ? box_guard_crossing(guard, b->mins, b->maxs) : 0;
+        if (lights && nlit < LIGHT_PASS_MAX && !(b->flags & PMAP_BATCH_TRANSLUCENT) && gfx_light_reaches(b->mins, b->maxs)) {
+            lit[nlit] = i;
+            lit_planes[nlit++] = (uint8_t)planes;
+        }
+        if (planes) {
+            draw_near_batch(m, b, guard, planes, &scratch_used, stats);
         } else {
             map_batch_begin(b, NULL);
             sceGuDrawArray(GU_TRIANGLES, VTYPE, b->num_indices, m->indices + b->first_index,
@@ -667,10 +693,54 @@ void map_draw(const Map *m, const Camera *cam, MapDrawStats *stats) {
     sceGuDepthMask(GU_FALSE);
     sceGuEnable(GU_CULL_FACE);
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGB);
+
+    // Dynamic lights: the surfaces they reach again, adding their light
+    if (nlit) {
+        gfx_light_pass_begin();
+        int alpha = 0, nocull = 0;
+        cur_tex = -1;
+        for (int k = 0; k < nlit; k++) {
+            const PmapBatch *b = &m->batches[lit[k]];
+            if (b->tex != cur_tex) {
+                map_bind_texture(m, b->tex);
+                cur_tex = b->tex;
+            }
+            int a = (b->flags & PMAP_BATCH_ALPHATEST) != 0, nc = (b->flags & PMAP_BATCH_NOCULL) != 0;
+            if (a != alpha) {
+                if (a) {
+                    sceGuEnable(GU_ALPHA_TEST);
+                } else {
+                    sceGuDisable(GU_ALPHA_TEST);
+                }
+                sceGuTexFunc(GU_TFX_MODULATE, a ? GU_TCC_RGBA : GU_TCC_RGB);
+                alpha = a;
+            }
+            if (nc != nocull) {
+                if (nc) {
+                    sceGuDisable(GU_CULL_FACE);
+                } else {
+                    sceGuEnable(GU_CULL_FACE);
+                }
+                nocull = nc;
+            }
+            if (lit_planes[k]) {
+                draw_near_batch(m, b, guard, lit_planes[k], &scratch_used, stats);
+            } else {
+                map_batch_begin(b, NULL);
+                sceGuDrawArray(GU_TRIANGLES, VTYPE, b->num_indices, m->indices + b->first_index,
+                               m->verts + b->first_vertex);
+            }
+        }
+        map_batch_end();
+        sceGuDisable(GU_ALPHA_TEST);
+        sceGuEnable(GU_CULL_FACE);
+        sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGB);
+        gfx_light_pass_end();
+    }
+
     if (m->ent_state) {
         ents_draw(m, cam, &stats->tris_drawn);
     }
-    gfx_flash_world_end();
 
     sceGuDisable(GU_CULL_FACE);
     sceGuDisable(GU_FRAGMENT_2X);

@@ -413,11 +413,13 @@ class GoldSrcBsp:
                 if flags & 8:
                     e["_nonsolid"] = "1"
                 e["spawnflags"] = str(flags & ~8)
-            # Buttons and triggers fire their target; Source does it with outputs
+            # Buttons and triggers fire their target; Source does it with outputs. Half-Life "uses" it,
+            # which opens a door that's shut and leaves an open one open unless it stays open (wait -1):
+            # Source's Toggle shut doors in your face when you walked back into their trigger.
             tgt = e.get("target")
             if tgt and (cls == "func_button" or cls.startswith("trigger_")):
                 ev = "OnPressed" if cls == "func_button" else "OnTrigger"
-                e["_outputs"].append((ev, f"{tgt},Toggle,,{e.get('delay', '0') or '0'},-1"))
+                e["_outputs"].append((ev, f"{tgt},Use,,{e.get('delay', '0') or '0'},-1"))
         return ents
 
     def pakfile(self):
