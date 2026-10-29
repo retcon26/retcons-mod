@@ -13,6 +13,28 @@ from .props import build_pack
 
 PHYS_CLASSES = {"prop_physics", "prop_physics_multiplayer", "prop_physics_override", "prop_physics_respawnable"}
 DYNAMIC_STATIC = {"prop_dynamic", "prop_dynamic_override", "prop_door_rotating"}
+SF_PHYSPROP_MOTION_DISABLED = 8
+
+
+def _flags(e):
+    try:
+        return int(float(e.get("spawnflags", "0") or 0))
+    except ValueError:
+        return 0
+
+
+def _frozen(e):
+    """A physics prop the map holds still ("Motion Disabled"): hanging signs, things on shelves and
+    walls. As loose physics props they fell or tumbled off; they stay where they are, solid."""
+    return e.get("classname", "") in PHYS_CLASSES and _flags(e) & SF_PHYSPROP_MOTION_DISABLED
+
+
+def _absent(e):
+    """Not there when the map starts: a prop_dynamic that starts disabled (the map shows it later, which
+    the PSP doesn't run), or one that's never drawn (rendermode 10), which stood about as solid props."""
+    if e.get("classname", "") not in ("prop_dynamic", "prop_dynamic_override"):
+        return False
+    return e.get("StartDisabled", "0").strip() == "1" or e.get("rendermode", "0").strip() == "10"
 
 
 def angle_matrix(pitch, yaw, roll):
@@ -73,7 +95,7 @@ def collect(bsp, fs, out_pack_path, tier, log=print, tex_size=None):
     """Builds the map's prop pack and returns MapProps, or None if the map uses no props.
     tex_size: largest texture side, if not the tier's usual one."""
     names, sprops = parse_static_props(bsp.game_lumps())
-    phys_ents = [e for e in bsp.entities() if e.get("classname", "") in PHYS_CLASSES | DYNAMIC_STATIC]
+    phys_ents = [e for e in bsp.entities() if e.get("classname", "") in PHYS_CLASSES | DYNAMIC_STATIC and not _absent(e)]
     wanted = []
     seen = set()
 
@@ -121,7 +143,7 @@ def collect(bsp, fs, out_pack_path, tier, log=print, tex_size=None):
         o = tuple(float(v) for v in e.get("origin", "0 0 0").split()[:3])
         a = [float(v) for v in e.get("angles", "0 0 0").split()[:3]] + [0.0, 0.0, 0.0]
         axes = angle_matrix(a[0], a[1], a[2])
-        if e.get("classname") in PHYS_CLASSES:
+        if e.get("classname") in PHYS_CLASSES and not _frozen(e):
             mp.physics.append((li, o, matrix_to_quat(*axes)))
         else:
             # Kept as a static prop for drawing; convert.py may attach it to a door that moves it

@@ -420,7 +420,9 @@ class GoldSrcBsp:
             if tgt and (cls == "func_button" or cls.startswith("trigger_")):
                 ev = "OnPressed" if cls == "func_button" else "OnTrigger"
                 e["_outputs"].append((ev, f"{tgt},Use,,{e.get('delay', '0') or '0'},-1"))
-        return ents
+        from .entities import place_trains
+
+        return place_trains(ents, self.models, hl1=True)
 
     def pakfile(self):
         return None

@@ -74,6 +74,127 @@ def angle_vectors(pitch, yaw):
     return (math.cos(p) * math.cos(y), math.cos(p) * math.sin(y), -math.sin(p))
 
 
+def _angle_matrix(pitch, yaw, roll):
+    """Source AngleMatrix: the forward, left and up axes in world space."""
+    p, y, r = (math.radians(a) for a in (pitch, yaw, roll))
+    sp, cp, sy, cy, sr, cr = math.sin(p), math.cos(p), math.sin(y), math.cos(y), math.sin(r), math.cos(r)
+    return ((cp * cy, cp * sy, -sp), (sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, sr * cp),
+            (cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp))
+
+
+def _matrix_angles(fwd, left, up):
+    """Source MatrixAngles: (pitch, yaw, roll) in degrees."""
+    xy = math.hypot(fwd[0], fwd[1])
+    if xy > 0.001:
+        return (math.degrees(math.atan2(-fwd[2], xy)), math.degrees(math.atan2(fwd[1], fwd[0])),
+                math.degrees(math.atan2(left[2], up[2])))
+    return math.degrees(math.atan2(-fwd[2], xy)), math.degrees(math.atan2(-left[0], left[1])), 0.0
+
+
+def _rotate(axes, v):
+    return tuple(axes[0][k] * v[0] + axes[1][k] * v[1] + axes[2][k] * v[2] for k in range(3))
+
+
+def _unrotate(axes, v):
+    return tuple(sum(axes[i][k] * v[k] for k in range(3)) for i in range(3))
+
+
+SF_TRACKTRAIN_NOPITCH = 1
+SF_TRACKTRAIN_PASSABLE = 8
+SF_TRACKTRAIN_FIXED_ORIENTATION = 16
+SF_TRACKTRAIN_HL1TRAIN = 128
+
+
+def place_trains(ents, models, hl1=False):
+    """Moves trains to where the game puts them when the map starts, with everything parented to them.
+
+    A func_tracktrain jumps to its first path_track (raised by its height) and turns to face along the
+    track; a func_train puts its middle on its first path_corner. Where they sit in Hammer can be
+    anywhere: TF2's payload carts (a prop parented to a train) hung in the air on High Tower, held up by
+    the train's invisible brush. Brush geometry is only moved, not turned (it's placed by its origin).
+    hl1: Half-Life's track trains are built facing the other way."""
+    named = {}
+    for e in ents:
+        n = e.get("targetname", "").strip().lower()
+        if n:
+            named.setdefault(n, e)
+    moved = {}  # train entity id -> (old origin, old axes, new origin, new axes)
+    for e in ents:
+        cls = e.get("classname", "")
+        if cls not in ("func_tracktrain", "func_train"):
+            continue
+        path = named.get(e.get("target", "").strip().lower())
+        if path is None or "origin" not in path:
+            continue
+        old_o = parse_vec(e.get("origin", ""))
+        old_a = parse_vec(e.get("angles", ""))
+        p = parse_vec(path["origin"])
+        new_a = old_a
+        if cls == "func_train":
+            mi = model_index(e)
+            m = models[mi] if 0 < mi < len(models) else None
+            c = [(m.mins[k] + m.maxs[k]) * 0.5 for k in range(3)] if m else [0.0, 0.0, 0.0]
+            new_o = tuple(p[k] - c[k] for k in range(3))
+        else:
+            try:
+                flags = int(float(e.get("spawnflags", "0") or 0))
+                height = float(e.get("height", "0") or 0)
+            except ValueError:
+                flags, height = 0, 0.0
+            new_o = (p[0], p[1], p[2] + height)
+            nxt = named.get(path.get("target", "").strip().lower())
+            if nxt is not None and "origin" in nxt and not flags & SF_TRACKTRAIN_FIXED_ORIENTATION:
+                q = parse_vec(nxt["origin"])
+                d = [q[k] - p[k] for k in range(3)]
+                if math.hypot(d[0], d[1]) > 0.01:
+                    yaw = math.degrees(math.atan2(d[1], d[0]))
+                    pitch = 0.0 if flags & SF_TRACKTRAIN_NOPITCH else math.degrees(math.atan2(-d[2], math.hypot(d[0], d[1])))
+                    if hl1 or flags & SF_TRACKTRAIN_HL1TRAIN:
+                        yaw += 180.0
+                        pitch = -pitch
+                    new_a = (pitch, yaw, 0.0)
+        e["origin"] = "%g %g %g" % new_o
+        e["angles"] = "%g %g %g" % new_a
+        moved[id(e)] = (old_o, _angle_matrix(*old_a), new_o, _angle_matrix(*new_a))
+    if not moved:
+        return ents
+
+    # Everything parented to a train (or to something parented to it) moves with it
+    by_name = {}
+    for e in ents:
+        n = e.get("targetname", "").strip().lower()
+        if n:
+            by_name.setdefault(n, []).append(e)
+
+    def train_of(e, depth=0):
+        parent = e.get("parentname", "").split(",")[0].strip().lower()
+        if not parent or depth > 16:
+            return None
+        for pe in by_name.get(parent, ()):
+            if id(pe) in moved:
+                return moved[id(pe)]
+            t = train_of(pe, depth + 1)
+            if t:
+                return t
+        return None
+
+    for e in ents:
+        if id(e) in moved or "origin" not in e:
+            continue
+        t = train_of(e)
+        if t is None:
+            continue
+        old_o, old_ax, new_o, new_ax = t
+        local = _unrotate(old_ax, [parse_vec(e["origin"])[k] - old_o[k] for k in range(3)])
+        w = _rotate(new_ax, local)
+        e["origin"] = "%g %g %g" % tuple(new_o[k] + w[k] for k in range(3))
+        if model_index(e) < 0:  # brush entities aren't turned (their geometry is placed by origin only)
+            ax = _angle_matrix(*parse_vec(e.get("angles", "")))
+            ax = [_rotate(new_ax, _unrotate(old_ax, a)) for a in ax]
+            e["angles"] = "%g %g %g" % _matrix_angles(*ax)
+    return ents
+
+
 def model_index(e):
     m = e.get("model", "")
     if m.startswith("*"):
@@ -82,6 +203,13 @@ def model_index(e):
         except ValueError:
             return -1
     return -1
+
+
+def _flags(e):
+    try:
+        return int(float(e.get("spawnflags", "0") or 0))
+    except ValueError:
+        return 0
 
 
 def starts_off(e):
@@ -111,6 +239,8 @@ def classify(bsp):
             trig.append((e, mi))
         elif cls in STATIC_SOLID:
             if (cls == "func_brush" and e.get("Solidity", "0") == "1") or starts_off(e):  # 1 = never solid
+                continue
+            if cls == "func_tracktrain" and _flags(e) & SF_TRACKTRAIN_PASSABLE:  # players walk through it
                 continue
             static.append((e, mi))
     return moving, static, trig

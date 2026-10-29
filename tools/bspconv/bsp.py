@@ -325,7 +325,10 @@ class Bsp:
         return zipfile.ZipFile(io.BytesIO(data))
 
     def entities(self):
-        return parse_entities(self.entities_text)
+        from .entities import place_trains
+
+        # Trains (and what rides them) where the map starts them, not where Hammer left them
+        return place_trains(parse_entities(self.entities_text), self.models)
 
     def num_clusters(self):
         if len(self.visibility) < 4:
