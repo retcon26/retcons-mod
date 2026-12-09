@@ -480,15 +480,11 @@ tar -xzf pspdev-ubuntu-latest-x86_64.tar.gz
 Team Fortress 2, Counter-Strike: Source and Day of Defeat: Source add their maps, props and characters if you
 have them.
 
-**Tell the converter where Steam keeps them.** It looks in `D:\SteamLibrary` and in Steam's own folder on `C:`.
-If your games are somewhere else, edit the paths at the top of
-[tools/bspconv/steam.py](tools/bspconv/steam.py) (`LIBRARIES`) and `DEFAULT_GMOD` in
-[tools/bspconv/\_\_main\_\_.py](tools/bspconv/__main__.py). Ubuntu sees `C:` as `/mnt/c`, but another drive
-has to be connected each time Ubuntu starts. For `D:`, in Ubuntu:
-
-```bash
-sudo mkdir -p /mnt/d && sudo mount -t drvfs D: /mnt/d
-```
+**Tell the converter where Steam keeps them.** It searches Steam's own folder on `C:` by default. If your games
+are in a separate library such as `C:\SteamLibrary`, add `/mnt/c/SteamLibrary/steamapps/common/` to `LIBRARIES`
+at the top of [tools/bspconv/steam.py](tools/bspconv/steam.py). Set `DEFAULT_GMOD` in
+[tools/bspconv/\_\_main\_\_.py](tools/bspconv/__main__.py) if Garry's Mod is somewhere else. Ubuntu mounts `C:`
+automatically at `/mnt/c`, so no separate drive mount is needed.
 
 **Get the code.** In Ubuntu:
 
