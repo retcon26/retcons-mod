@@ -48,6 +48,7 @@ another protocol don't show up in Join Game or Online Servers.
 - **Map props:** physics props marked Motion Disabled stay still and solid, and `prop_dynamic` entities that start disabled or are never drawn are omitted.
 - These are converter changes. Reconvert maps to apply the fixes; no game-data format bump is required.
 - Network protocol remains 15; 1.16.0 plays with 1.12.0–1.16.0.
+- The README's Steam setup instructions use C: drive paths and note that Ubuntu mounts the drive at `/mnt/c` automatically.
 
 ## 1.15.0
 
