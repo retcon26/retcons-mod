@@ -1,7 +1,14 @@
 # Retcon's Mod
 
-A physics sandbox for the PSP, by Retcon. Current version: **1.16.0** (shown in the main menu's corner,
+A physics sandbox for the PSP, by Retcon. Current version: **1.16.1** (shown in the main menu's corner,
 set in `psp/src/version.h`).
+
+## Attribution and reuse
+
+Forks and reuse of this project's original code and documentation must credit **Retcon (retcon26)** and link
+to [the original repository](https://github.com/retcon26/retcons-mod). Include the credit in the fork's README
+or other prominent project credits; for software or media that cannot show a README, include it in an about,
+credits, or accompanying documentation screen. See [LICENSE](LICENSE) for the attribution condition and scope.
 
 **Retcon's Mod is PSP Sandbox's new name.** From 1.10.0 everything uses it: the repositories are
 `retcons-mod` and `retcons-mod-server` (GitHub forwards the old `psp-sandbox` links), the game's folder on the
@@ -638,9 +645,9 @@ The latest three. Every version, with dates, what's in each and which ones can p
 
 | Version | Changes |
 |---|---|
+| 1.16.1 | Converter stability for malformed entity values; forks and reuse require credit to Retcon (retcon26) |
+| 1.16.0 | Trains start on their tracks; train props move with them; map prop fixes |
 | 1.15.0 | Lamps, lights and the flashlight light dark rooms; faster big maps (High Tower); NPCs hold their guns properly; locked and Half-Life doors work; resupply cabinets face the right way |
-| 1.14.1 | Room for 64 player models (Workshop ones past the 32nd were missing); Workshop characters simplified without tearing apart |
-| 1.14.0 | Options > Spawn with weapons (off: the toolbox, and a Weapons spawnlist for the rest); smaller maps, so gm_bigcity, tc_hydro and pl_goldrush fit a PSP |
 
 ## Roadmap
 

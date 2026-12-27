@@ -9,6 +9,15 @@ world batches.
 import math
 import struct
 
+
+def _number(e, key, default):
+    """Read a numeric entity field, falling back on malformed or non-finite map values."""
+    try:
+        value = float(e.get(key, default) or default)
+        return value if math.isfinite(value) else float(default)
+    except (TypeError, ValueError):
+        return float(default)
+
 ENT_DOOR = 1
 ENT_DOOR_ROTATING = 2
 ENT_BUTTON = 3
@@ -206,20 +215,14 @@ def model_index(e):
 
 
 def _flags(e):
-    try:
-        return int(float(e.get("spawnflags", "0") or 0))
-    except ValueError:
-        return 0
+    return int(_number(e, "spawnflags", 0))
 
 
 def starts_off(e):
     """Brush entities that begin switched off: neither drawn nor solid until map logic turns them on
     (which the PSP doesn't run), e.g. a disabled func_brush blocking a doorway."""
     cls = e.get("classname", "")
-    try:
-        flags = int(float(e.get("spawnflags", "0") or 0))
-    except ValueError:
-        flags = 0
+    flags = int(_number(e, "spawnflags", 0))
     if cls == "func_brush" and e.get("StartDisabled", "0") == "1":
         return True
     return cls == "func_wall_toggle" and flags & 1
@@ -250,28 +253,28 @@ def entity_params(e, bsp, mi):
     """Movement parameters for one moving entity: (type, axis, distance, speed, wait)."""
     cls = e.get("classname", "")
     etype = MOVING[cls]
-    flags = int(float(e.get("spawnflags", "0") or 0))
+    flags = int(_number(e, "spawnflags", 0))
     m = bsp.models[mi]
     size = [m.maxs[k] - m.mins[k] for k in range(3)]
-    speed = float(e.get("speed", "100") or 100)
-    wait = float(e.get("wait", "3") or 3)
+    speed = _number(e, "speed", 100)
+    wait = _number(e, "wait", 3)
     if etype in (ENT_DOOR, ENT_BUTTON):
         md = parse_vec(e.get("movedir", "0 0 0"))
         axis = angle_vectors(md[0], md[1])
-        lip = float(e.get("lip", "0") or 0)
+        lip = _number(e, "lip", 0)
         dist = sum(abs(axis[k]) * size[k] for k in range(3)) - lip
         if etype == ENT_BUTTON and flags & 1:  # "don't move"
             dist = 0.0
         return etype, axis, max(0.0, dist), speed, wait
     if etype == ENT_DOOR_ROTATING:
         axis = (1.0, 0.0, 0.0) if flags & 64 else ((0.0, 1.0, 0.0) if flags & 128 else (0.0, 0.0, 1.0))
-        dist = float(e.get("distance", "90") or 90)
+        dist = _number(e, "distance", 90)
         if flags & 2:  # reverse direction
             dist = -dist
         return etype, axis, dist, speed, wait
     # func_rotating: spins about an axis at maxspeed deg/s
     axis = (1.0, 0.0, 0.0) if flags & 4 else ((0.0, 1.0, 0.0) if flags & 8 else (0.0, 0.0, 1.0))
-    speed = float(e.get("maxspeed", "100") or 100)
+    speed = _number(e, "maxspeed", 100)
     if flags & 2:
         speed = -speed
     return etype, axis, 0.0, speed, -1.0

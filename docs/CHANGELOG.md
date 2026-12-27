@@ -8,6 +8,7 @@ another protocol don't show up in Join Game or Online Servers.
 
 | Version | Date | Plays with | In short |
 |---|---|---|---|
+| [1.16.1](#1161) | 2026-12-09 | 1.12.0 – 1.16.1 | Converter stability for malformed entity values; required attribution for forks and reuse |
 | [1.16.0](#1160) | 2026-12-08 | 1.12.0 – 1.16.0 | Trains start on their tracks; train props move with them; map prop fixes |
 | [1.15.0](#1150) | 2026-10-27 | 1.12.0 – 1.15.0 | Lamps, lights and the flashlight light dark rooms; faster big maps; doors, NPC guns and map props fixed |
 | [1.14.1](#1141) | 2026-10-17 | 1.12.0 – 1.15.0 | Room for 64 player models; better simplified Workshop characters |
@@ -40,6 +41,12 @@ another protocol don't show up in Join Game or Online Servers.
 | [1.1.0](#110) | before 2026-10-11 | not recorded | Camera tool |
 | [1.0.1](#101) | before 2026-10-11 | not recorded | Ragdoll crash fixes |
 | [1.0.0](#100) | before 2026-10-11 | not recorded | Version label, new options, more ragdolls |
+
+## 1.16.1
+
+- **Converter stability:** invalid or non-finite numeric values on moving map entities now fall back to safe defaults instead of stopping conversion.
+- **Attribution:** forks and reuse of original project code and documentation must credit Retcon (retcon26) and link to the original repository. See `LICENSE`.
+- Network protocol remains 15; 1.16.1 plays with 1.12.0–1.16.1.
 
 ## 1.16.0
 
